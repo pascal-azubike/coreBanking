@@ -7,7 +7,7 @@ using System.Security.Principal;
 namespace CoreBankingTest.API.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("aps/[controller]")]
     public class AccountController : ControllerBase
     {
         private readonly IAccountRepository _accountRepository;

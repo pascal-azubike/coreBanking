@@ -19,5 +19,6 @@ namespace CoreBankingTest.DAL.Repositories
         public IEnumerable<AccountModel> GetAll() => _accounts;
         public AccountModel GetById(int id) => _accounts.FirstOrDefault(a => a.Id == id);
         public void Add(AccountModel account) => _accounts.Add(account);
+
     }
 }
