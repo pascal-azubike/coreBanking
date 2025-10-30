@@ -1,9 +1,6 @@
-﻿using CoreBankingTest.CORE.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using CoreBanking.Core.Entities;
+using CoreBanking.Core.ValueObjects;
+using CoreBankingTest.CORE.Models;
 
 namespace CoreBankingTest.CORE.Interfaces
 {
@@ -12,5 +9,11 @@ namespace CoreBankingTest.CORE.Interfaces
         AccountModel GetById(int id);
         IEnumerable<AccountModel> GetAll();
         void Add(AccountModel account);
+        Task<Account> GetByIdAsync(AccountId id);
+        Task<Account> GetByAccountNumberAsync(AccountNumber accountNUmber);
+        Task AddAsync(Account account);
+        Task UpdateAsync(Account account);
+        // Task<bool> AccountNumberExistAsync(AccountNUmber accountNumber);
     }
 }
+

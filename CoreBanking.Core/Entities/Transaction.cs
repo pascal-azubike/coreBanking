@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations.Schema;
 using CoreBanking.Core.Enums;
 using CoreBanking.Core.ValueObjects;
 
@@ -6,18 +7,21 @@ namespace CoreBanking.Core.Entities;
 
 public class Transaction
 {
-    public Guid Transactionid { get; private set; }
-    public Guid AccountId { get; private set; }
+    public TransactionId TransactionId { get; private set; }
+    public AccountId AccountId { get; private set; }
     public TransactionType Type { get; private set; }
     public Money Amount { get; private set; }
     public string Description { get; private set; }
     public DateTime Timestamp { get; private set; }
     public string Reference { get; private set; }
 
+    public Account? Account { get; private set; }
+
+
     private Transaction() { }
-    public Transaction(Guid accountId, TransactionType type, Money amount, string description)
+    public Transaction(AccountId accountId, TransactionType type, Money amount, string description)
     {
-        Transactionid = Guid.NewGuid();
+        TransactionId = TransactionId.Create();
         AccountId = accountId;
         Type = type;
         Amount = amount;
@@ -27,6 +31,6 @@ public class Transaction
     }
     private string GenerateReference()
     {
-        return $"{Timestamp:yyyMMddHHmmss}--{Transactionid.ToString().Substring(0, 8)}";
+        return $"{Timestamp:yyyMMddHHmmss}--{TransactionId.ToString().Substring(0, 8)}";
     }
 }
