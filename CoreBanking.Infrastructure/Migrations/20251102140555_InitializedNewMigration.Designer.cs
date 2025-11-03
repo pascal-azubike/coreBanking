@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CoreBanking.Infrastructure.Migrations
 {
     [DbContext(typeof(BankingDbContext))]
-    [Migration("20251030064849_AddedSeededData")]
-    partial class AddedSeededData
+    [Migration("20251102140555_InitializedNewMigration")]
+    partial class InitializedNewMigration
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -29,6 +29,12 @@ namespace CoreBanking.Infrastructure.Migrations
                 {
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("AccountNumber");
 
                     b.Property<string>("AccountType")
                         .IsRequired()
@@ -68,9 +74,10 @@ namespace CoreBanking.Infrastructure.Migrations
                         new
                         {
                             AccountId = new Guid("c3d4e5f6-3456-7890-cde1-345678901cde"),
+                            AccountNumber = "1000000001",
                             AccountType = "Checking",
                             CustomerId = new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"),
-                            DateOpened = new DateTime(2025, 10, 10, 6, 48, 49, 178, DateTimeKind.Utc).AddTicks(4517),
+                            DateOpened = new DateTime(2025, 10, 13, 14, 5, 55, 324, DateTimeKind.Utc).AddTicks(3861),
                             IsActive = true,
                             IsDeleted = false
                         });
@@ -124,7 +131,7 @@ namespace CoreBanking.Infrastructure.Migrations
                         new
                         {
                             CustomerId = new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"),
-                            DateCreated = new DateTime(2025, 9, 30, 6, 48, 49, 178, DateTimeKind.Utc).AddTicks(4472),
+                            DateCreated = new DateTime(2025, 10, 3, 14, 5, 55, 324, DateTimeKind.Utc).AddTicks(3531),
                             Email = "alice.johnson@email.com",
                             FirstName = "Alice",
                             IsActive = true,
@@ -142,10 +149,19 @@ namespace CoreBanking.Infrastructure.Migrations
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Reference")
                         .IsRequired()
@@ -207,35 +223,6 @@ namespace CoreBanking.Infrastructure.Migrations
                                     Currency = "NGN"
                                 });
                         });
-
-                    b.OwnsOne("CoreBanking.Core.ValueObjects.AccountNumber", "AccountNumber", b1 =>
-                        {
-                            b1.Property<Guid>("AccountId")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.Property<string>("value")
-                                .IsRequired()
-                                .HasMaxLength(10)
-                                .HasColumnType("nvarchar(10)")
-                                .HasColumnName("AccountNumber");
-
-                            b1.HasKey("AccountId");
-
-                            b1.ToTable("Accounts");
-
-                            b1.WithOwner()
-                                .HasForeignKey("AccountId");
-
-                            b1.HasData(
-                                new
-                                {
-                                    AccountId = new Guid("c3d4e5f6-3456-7890-cde1-345678901cde"),
-                                    value = "1000000001"
-                                });
-                        });
-
-                    b.Navigation("AccountNumber")
-                        .IsRequired();
 
                     b.Navigation("Balance")
                         .IsRequired();

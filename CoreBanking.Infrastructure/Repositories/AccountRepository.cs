@@ -1,32 +1,11 @@
 ﻿using CoreBanking.Core.Entities;
+using CoreBanking.Core.Exceptions;
+using CoreBanking.Core.Interfaces;
 using CoreBanking.Core.ValueObjects;
 using CoreBanking.Infrastructure.Data;
-using CoreBankingTest.CORE.Interfaces;
-using CoreBankingTest.CORE.Models;
 using Microsoft.EntityFrameworkCore;
-// using CoreBankingTest.CORE.Models;
-// using System;
-// using System.Collections.Generic;
-// using System.Linq;
-// using System.Text;
-// using System.Threading.Tasks;
+using System.Data;
 
-// namespace CoreBankingTest.DAL.Repositories
-// {
-//     public class AccountRepository : IAccountRepository
-//     {
-//         private readonly List<AccountModel> _accounts = new()
-//         {
-//             new AccountModel { Id =1 , Name ="Azeez okhamena", Balance =5000, Currency = "Naira"},
-//             new AccountModel { Id =2 , Name ="Pascal Azubike", Balance =3000, Currency ="Dollar"}
-//         };
-
-//         public IEnumerable<AccountModel> GetAll() => _accounts;
-//         public AccountModel GetById(int id) => _accounts.FirstOrDefault(a => a.Id == id);
-//         public void Add(AccountModel account) => _accounts.Add(account);
-
-//     }
-// }
 namespace CoreBanking.Infrastructure.Repositories
 {
     public class AccountRepository : IAccountRepository
@@ -40,14 +19,26 @@ namespace CoreBanking.Infrastructure.Repositories
 
         public async Task<Account?> GetByIdAsync(AccountId accountId)
         {
-            return await _context.Accounts.Include(a => a.Transactions).FirstOrDefaultAsync(a => a.AccountId == accountId);
+            return await _context.Accounts
+            .Include(a => a.Customer)
+            .Include(a => a.Transactions)
+            .FirstOrDefaultAsync(a => a.AccountId == accountId);
+        }
 
+        public async Task<List<Account>> GetAllAsync()
+        {
+            return await _context.Accounts
+            .Include(a => a.Customer)
+            .Include(a => a.Transactions)
+            .ToListAsync();
         }
 
         public async Task<Account?> GetByAccountNumberAsync(AccountNumber accountNumber)
         {
             return await _context.Accounts
+                .Include(a => a.Customer)  // Include Customer for queries
                 .Include(a => a.Transactions)
+
                 .FirstOrDefaultAsync(a => a.AccountNumber == accountNumber);
         }
 
@@ -70,6 +61,27 @@ namespace CoreBanking.Infrastructure.Repositories
             await Task.CompletedTask;
         }
 
+        public async Task UpdateAccountBalanceAsync(AccountId accountId, Money newBalance)
+        {
+            var account = await _context.Accounts
+                .FirstOrDefaultAsync(a => a.AccountId == accountId);
+
+            if (account == null)
+                throw new InvalidOperationException("Account not found.");
+
+            // Replace the value object
+            account.UpdateBalance(newBalance);
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ConcurrencyException("Account was modified by another user. Please refresh and try again.");
+            }
+        }
+
         public async Task<bool> AccountNumberExistsAsync(AccountNumber accountNumber)
         {
             return await _context.Accounts
@@ -80,23 +92,5 @@ namespace CoreBanking.Infrastructure.Repositories
         {
             await _context.SaveChangesAsync();
         }
-        public AccountModel GetById(int id)
-        {
-            return null;
-        }
-
-        public async Task<List<Account>> GetAllAsync()
-        {
-            return await _context.Accounts
-                .Include(a => a.Transactions)
-                .ToListAsync();
-        }
-        public void Add(AccountModel account) { }
-
-        public IEnumerable<AccountModel> GetAll()
-        {
-            return null;
-        }
-
     }
 }

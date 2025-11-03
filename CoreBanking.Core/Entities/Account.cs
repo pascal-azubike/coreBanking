@@ -1,9 +1,8 @@
-using System;
 
 using CoreBanking.Core.Enums;
+using CoreBanking.Core.Events;
 using CoreBanking.Core.Interfaces;
 using CoreBanking.Core.ValueObjects;
-
 namespace CoreBanking.Core.Entities;
 
 public class Account : ISoftDelete
@@ -13,31 +12,29 @@ public class Account : ISoftDelete
     public AccountType AccountType { get; private set; }
     public Money Balance { get; private set; }
     public CustomerId CustomerId { get; private set; }
+    public Customer Customer { get; private set; }
     public DateTime DateOpened { get; private set; }
+    public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
     public bool IsActive { get; private set; }
-    public Customer? Customer { get; private set; }
-
-
-
-    private readonly List<Transaction> _transactions = new();
-    public IReadOnlyCollection<Transaction> Transactions => _transactions.AsReadOnly();
-
-    // for softdelete
     public bool IsDeleted { get; private set; }
     public DateTime? DeletedAt { get; private set; }
     public string? DeletedBy { get; private set; }
 
-    // for concurrency
+    // Domain events collection
+    private readonly List<IDomainEvent> _domainEvents = new();
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
-    public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
-    private Account()
-    {
+    // Navigation properties - private to enforce aggregate boundary
+    private readonly List<Transaction> _transactions = new();
+    public IReadOnlyCollection<Transaction> Transactions => _transactions.AsReadOnly();
 
-    }
-    public Account(AccountNumber accountNUmber, AccountType accountType, CustomerId customerId)
+    private Account() { } // EF Core needs this
+
+    // Option 1: Keep existing constructor for internal use
+    private Account(AccountNumber accountNumber, AccountType accountType, CustomerId customerId)
     {
         AccountId = AccountId.Create();
-        AccountNumber = accountNUmber;
+        AccountNumber = accountNumber;
         AccountType = accountType;
         CustomerId = customerId;
         Balance = new Money(0);
@@ -45,55 +42,165 @@ public class Account : ISoftDelete
         IsActive = true;
     }
 
-    public Transaction Deposit(Money amount, string description = "Depost")
+    // Core banking operations - these are the aggregate's public API
+    public Transaction Deposit(Money amount, string description = "Deposit")
     {
         if (!IsActive)
             throw new InvalidOperationException("Cannot deposit to inactive account");
+
         if (amount.Amount <= 0)
             throw new ArgumentException("Deposit amount must be positive");
+
         Balance += amount;
+
         var transaction = new Transaction(
             accountId: AccountId,
             type: TransactionType.Deposit,
             amount: amount,
-            description: description);
+            description: description
+        );
+
         _transactions.Add(transaction);
         return transaction;
     }
+
     public Transaction Withdraw(Money amount, string description = "Withdrawal")
     {
         if (!IsActive)
-            throw new InvalidOperationException("Cannot withdraw from inactive account ");
-        if (amount.Amount < amount.Amount)
+            throw new InvalidOperationException("Cannot withdraw from inactive account");
+
+        if (amount.Amount <= 0)
+            throw new ArgumentException("Withdrawal amount must be positive");
+
+        if (Balance.Amount < amount.Amount)
             throw new InvalidOperationException("Insufficient funds");
+
+        // Special business rule for Savings accounts
         if (AccountType == AccountType.Savings && _transactions.Count(t => t.Type == TransactionType.Withdrawal) >= 6)
             throw new InvalidOperationException("Savings account withdrawal limit reached");
+
         Balance -= amount;
+
         var transaction = new Transaction(
             accountId: AccountId,
             type: TransactionType.Withdrawal,
             amount: amount,
             description: description
         );
+
         _transactions.Add(transaction);
         return transaction;
     }
-    public void CloseAccount()
+
+    public static Account Create(
+        CustomerId customerId,
+        AccountNumber accountNumber,
+        AccountType accountType,
+        Money initialBalance)
     {
-        if (Balance.Amount != 0)
-            throw new InvalidOperationException("Cannot close account with non zero balance");
-        IsActive = false;
+        // Domain validation
+        if (initialBalance.Amount < 0)
+            throw new InvalidOperationException("Initial balance cannot be negative");
+
+        if (initialBalance.Amount > 1000000)
+            throw new InvalidOperationException("Initial deposit too large");
+
+        // Create account using private constructor
+        var account = new Account(
+            accountNumber: accountNumber,
+            accountType: accountType,
+            customerId: customerId
+        )
+        {
+            Balance = initialBalance // Set initial balance after construction
+        };
+
+        // Raise domain event if needed
+        account.AddDomainEvent(new AccountCreatedEvent(account));
+
+        return account;
     }
 
-    public void SoftDelete(string deletedBy)
+    // Add to CoreBanking.Core/Entities/Account.cs
+    public void Transfer(Money amount, Account destination, string reference, string description)
+    {
+        // Validate inputs
+        if (destination == null)
+            throw new ArgumentNullException(nameof(destination), "Destination account cannot be null");
+
+        if (amount.Amount <= 0)
+            throw new InvalidOperationException("Transfer amount must be positive");
+
+        if (this == destination)
+            throw new InvalidOperationException("Cannot transfer to the same account");
+
+        // Check source account conditions
+        if (!IsActive)
+            throw new InvalidOperationException("Source account is not active");
+
+        if (!destination.IsActive)
+            throw new InvalidOperationException("Destination account is not active");
+
+        // Check sufficient funds
+        if (Balance.Amount < amount.Amount)
+            throw new InvalidOperationException("Insufficient funds for transfer");
+
+        // Special business rules for Savings accounts
+        if (AccountType == AccountType.Savings && _transactions.Count(t => t.Type == TransactionType.Withdrawal) >= 6)
+            throw new InvalidOperationException("Savings account withdrawal limit reached");
+
+        // Execute the transfer as an atomic operation
+        // Withdraw from source
+        Balance -= amount;
+        var withdrawalTransaction = new Transaction(
+            accountId: AccountId,
+            type: TransactionType.TransferOut,
+            amount: amount,
+            description: $"Transfer to {destination.AccountNumber.Value}: {description}",
+            reference: reference
+        );
+        _transactions.Add(withdrawalTransaction);
+
+        // Deposit to destination
+        destination.Balance += amount;
+        var depositTransaction = new Transaction(
+            accountId: destination.AccountId,
+            type: TransactionType.TransferIn,
+            amount: amount,
+            description: $"Transfer from {AccountNumber.Value}: {description}",
+            reference: reference
+        );
+        destination._transactions.Add(depositTransaction);
+
+        // Raise domain events for the transfer
+        AddDomainEvent(new MoneyTransferredEvent(this, destination, amount, reference));
+    }
+
+    // Domain event methods
+    public void AddDomainEvent(IDomainEvent domainEvent)
+    {
+        _domainEvents.Add(domainEvent);
+    }
+
+    public void ClearDomainEvents()
+    {
+        _domainEvents.Clear();
+    }
+
+    public void CloseAccount()
     {
         if (Balance.Amount != 0)
             throw new InvalidOperationException("Cannot close account with non-zero balance");
 
-        IsDeleted = true;
-        DeletedAt = DateTime.UtcNow;
-        DeletedBy = deletedBy;
+        IsActive = false;
     }
 
+    public void UpdateBalance(Money newBalance)
+    {
+        if (!IsActive)
+            throw new InvalidOperationException("Cannot update balance for inactive account.");
 
+        Balance = newBalance;
+    }
 }
+

@@ -1,19 +1,16 @@
 ﻿using CoreBanking.Core.Entities;
 using CoreBanking.Core.ValueObjects;
-using CoreBankingTest.CORE.Models;
 
-namespace CoreBankingTest.CORE.Interfaces
+namespace CoreBanking.Core.Interfaces
 {
     public interface IAccountRepository
     {
-        AccountModel GetById(int id);
-        IEnumerable<AccountModel> GetAll();
-        void Add(AccountModel account);
-        Task<Account> GetByIdAsync(AccountId id);
-        Task<Account> GetByAccountNumberAsync(AccountNumber accountNUmber);
+        Task<Account?> GetByIdAsync(AccountId accountId);
+        Task<List<Account>> GetAllAsync();
+        Task<Account?> GetByAccountNumberAsync(AccountNumber accountNumber);
+        Task<IEnumerable<Account>> GetByCustomerIdAsync(CustomerId customerId);
         Task AddAsync(Account account);
         Task UpdateAsync(Account account);
-        // Task<bool> AccountNumberExistAsync(AccountNUmber accountNumber);
+        Task<bool> AccountNumberExistsAsync(AccountNumber accountNumber);
     }
 }
-

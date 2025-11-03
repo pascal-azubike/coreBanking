@@ -5,7 +5,7 @@ namespace CoreBanking.Core.Interfaces;
 
 public interface ICustomerRepository
 {
-    // Task<Customer?> GetByIdAsync(Guid customerId);
+    Task<Customer?> GetByIdAsync(CustomerId customerId);
     Task<IEnumerable<Customer>> GetAllAsync();
 
     Task AddAsync(Customer customer);
