@@ -1,11 +1,7 @@
-using AutoMapper;
+
 using CoreBanking.API.Models;
 using CoreBanking.API.Models.Requests;
-using CoreBanking.APP.Customers.Commands.CreateCustomer;
-using CoreBanking.APP.Customers.Queries.GetCustomerDetails;
-using CoreBanking.APP.Customers.Queries.GetCustomers;
-using MediatR;
-using Microsoft.AspNetCore.Mvc;
+
 
 namespace CoreBanking.API.Controllers;
 

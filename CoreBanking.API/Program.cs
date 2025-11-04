@@ -72,7 +72,6 @@ public class Program
 
 
         builder.Services.AddValidatorsFromAssembly(typeof(CreateAccountCommandValidator).Assembly);
-        builder.Services.AddValidatorsFromAssembly(typeof(CreateCustomerValidator).Assembly);
 
         // Add MediatR with behaviors
         builder.Services.AddMediatR(cfg =>
@@ -84,8 +83,8 @@ public class Program
 
             cfg.Lifetime = ServiceLifetime.Scoped;
         });
-        // builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-        // builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehaviour<,>));
+        builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehaviour<,>));
 
         // Add Swagger/OpenAPI
         builder.Services.AddEndpointsApiExplorer();

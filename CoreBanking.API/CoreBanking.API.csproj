@@ -10,11 +10,21 @@
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
+    <ItemGroup>
+  <Protobuf Include="gRPC\Protos\account.proto" GrpcServics="Server" />
+  <Protobuf Include="gRPC\Protos\common.proto" GrpcServics="Server" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.0" />
     <PackageReference Include="MediatR" Version="13.1.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.Annotations" Version="9.0.6" />
+    <PackageReference Include="Grpc.AspNetCore" Version="2.71.0" />
+    <!-- <PackageReference Include="Grpc.Protobuf" Version="3.30.2" /> -->
+    <PackageReference Include="Grpc.Tools" Version="2.71.0" />
+    <PackageReference Include="Google.Protobuf" Version="3.33.0" />
+
   </ItemGroup>
 
   <ItemGroup>
@@ -22,5 +32,7 @@
     <ProjectReference Include="..\CoreBanking.Infrastructure\CoreBanking.Infrastructure.csproj" />
     <ProjectReference Include="..\CoreBanking.APP\CoreBanking.APP.csproj" />
   </ItemGroup>
+
+
 
 </Project>
