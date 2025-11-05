@@ -1,4 +1,5 @@
 ﻿
+using CoreBanking.APP.Accounts.Queries.GetAccountDetails;
 using CoreBanking.APP.Accounts.Queries.GetAccountSummary;
 
 namespace CoreBanking.APP.Customers.Queries.GetCustomerDetails
@@ -14,6 +15,7 @@ namespace CoreBanking.APP.Customers.Queries.GetCustomerDetails
         public DateTime DateOfBirth { get; init; }
         public DateTime DateRegistered { get; init; }
         public bool IsActive { get; init; }
-        public List<AccountSummaryDto> Accounts { get; init; } = new();
+        public List<AccountDetailsDto> Accounts { get; init; } = new();
+
     }
 }

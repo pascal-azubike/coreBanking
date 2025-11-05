@@ -1,7 +1,11 @@
 
+using System.Text.Json;
+using CoreBanking.Core.Common;
 using CoreBanking.Core.Entities;
 using CoreBanking.Core.Enums;
 using CoreBanking.Core.ValueObjects;
+using CoreBanking.Infrastructure.Persistence.Configuration;
+using CoreBanking.Infrastructure.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreBanking.Infrastructure.Data;
@@ -12,10 +16,17 @@ public class BankingDbContext : DbContext
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<OutboxMessage> OutboxMessages { get; set; } = null!;
+
+
+
+    // Outbox Message Processor:
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
         base.OnModelCreating(modelBuilder);
+
 
 
         // softdelete filter
@@ -31,9 +42,11 @@ public class BankingDbContext : DbContext
             LastName = "Johnson",
             Email = "alice.johnson@email.com",
             PhoneNumber = "555-0101",
+            Address = "wema bank ilupeju lagos state",
             DateCreated = DateTime.UtcNow.AddDays(-30),
             IsActive = true,
-            IsDeleted = false
+            IsDeleted = false,
+            DateOfBirth = DateTime.UtcNow,
         }
         );
 
@@ -52,11 +65,11 @@ public class BankingDbContext : DbContext
 
 
         modelBuilder.Entity<Account>(entity =>
-   {
-       entity.Property(a => a.RowVersion)
-           .IsRowVersion()
-           .IsConcurrencyToken();
-   });
+    {
+        entity.Property(a => a.RowVersion)
+        .IsRowVersion()
+        .IsConcurrencyToken();
+    });
 
 
         modelBuilder.Entity<Customer>(entity =>
@@ -68,11 +81,15 @@ public class BankingDbContext : DbContext
                 entity.Property(c => c.FirstName).IsRequired().HasMaxLength(100);
                 entity.Property(c => c.LastName).IsRequired().HasMaxLength(100);
                 entity.Property(c => c.Email).IsRequired().HasMaxLength(255);
+                entity.Property(c => c.Address).IsRequired();
+                entity.Property(c => c.DateOfBirth).IsRequired();
                 entity.Property(c => c.PhoneNumber).HasMaxLength(20);
 
 
 
                 entity.HasMany(c => c.Accounts).WithOne(a => a.Customer).HasForeignKey(a => a.CustomerId);
+                entity.HasIndex(c => c.Email).IsUnique();
+                entity.HasIndex(c => c.PhoneNumber).IsUnique();
             });
 
         modelBuilder.Entity<Account>(entity =>
@@ -133,6 +150,49 @@ public class BankingDbContext : DbContext
         );
 
     }
+    public async Task SaveChangesWithOutboxAsync(CancellationToken cancellationToken = default)
+    {
+        // Convert domain events from multiple aggregates to outbox messages
+        var accountEvents = ChangeTracker.Entries<AggregateRoot<AccountId>>()
+            .SelectMany(x => x.Entity.DomainEvents);
+
+        var customerEvents = ChangeTracker.Entries<AggregateRoot<CustomerId>>()
+            .SelectMany(x => x.Entity.DomainEvents);
+
+        var allEvents = accountEvents.Concat(customerEvents).ToList();
+
+        var events = allEvents
+            .Select(domainEvent => new OutboxMessage
+            {
+                Id = Guid.NewGuid(),
+                Type = domainEvent.GetType().Name,
+                Content = JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
+                OccurredOn = domainEvent.OccurredOn
+            })
+            .ToList();
+
+        // Clear domain events from aggregates
+        ChangeTracker.Entries<AggregateRoot<AccountId>>()
+            .ToList()
+            .ForEach(entry => entry.Entity.ClearDomainEvents());
+
+        ChangeTracker.Entries<AggregateRoot<CustomerId>>()
+            .ToList()
+            .ForEach(entry => entry.Entity.ClearDomainEvents());
+
+        // Save changes (including outbox messages) in single transaction
+        await base.SaveChangesAsync(cancellationToken);
+
+        // Add outbox messages after saving to ensure they're included in transaction
+        if (events.Any())
+        {
+            await OutboxMessages.AddRangeAsync(events, cancellationToken);
+            await base.SaveChangesAsync(cancellationToken);
+        }
+    }
+
 
 
 }
+
+

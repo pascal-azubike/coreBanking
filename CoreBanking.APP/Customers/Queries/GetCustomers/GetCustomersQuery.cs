@@ -1,4 +1,5 @@
-﻿using CoreBanking.APP.Common.Interfaces;
+﻿using CoreBanking.APP.Accounts.Queries.GetAccountDetails;
+using CoreBanking.APP.Common.Interfaces;
 using CoreBanking.APP.Common.Models;
 using CoreBanking.Core.Interfaces;
 using MediatR;
@@ -28,7 +29,16 @@ public class GetCustomersQueryHandler : IRequestHandler<GetCustomersQuery, Resul
             Email = customer.Email,
             Phone = customer.PhoneNumber,
             DateRegistered = customer.DateCreated,
-            IsActive = customer.IsActive
+            IsActive = customer.IsActive,
+            Address = customer.Address,
+            DateOfBirth = customer.DateOfBirth,
+            Accounts = [.. customer.Accounts
+        .Select(a => new AccountDetailsDto
+        {
+            AccountNumber = a.AccountNumber,
+            Balance = a.Balance,
+        })],
+
         }).ToList();
 
         return Result<List<CustomerDto>>.Success(customerDtos);

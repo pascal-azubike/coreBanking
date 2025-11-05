@@ -11,4 +11,6 @@ public interface ICustomerRepository
     Task AddAsync(Customer customer);
     Task UpdateAsync(Customer customer);
     // Task<bool> ExistsAsync(Guid customerId);
+    Task<bool> EmailExistsAsync(string email);
+    Task<bool> IsPhoneExistAsync(string phone);
 }

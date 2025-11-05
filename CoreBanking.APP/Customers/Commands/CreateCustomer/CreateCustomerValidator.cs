@@ -5,8 +5,6 @@ namespace CoreBanking.APP.Customers.Commands.CreateCustomer;
 
 public class CreateCustomerValidator : AbstractValidator<CreateCustomerCommand>
 {
-
-
     public CreateCustomerValidator()
     {
         RuleFor(x => x.Email)

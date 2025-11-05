@@ -1,22 +1,43 @@
 
-using CoreBanking.Core.Entities;
-using CoreBanking.Core.Interfaces;
+
+using CoreBanking.APP.Common;
+using CoreBanking.Core.Enums;
+
+using CoreBanking.Core.ValueObjects;
 
 
 namespace CoreBanking.Core.Events;
 
+// public class AccountCreatedEvent : IDomainEvent
+// {
+//     public Account Account { get; }
+//     public DateTime OccurredOn { get; }
 
-public class AccountCreatedEvent : IDomainEvent
+//     public AccountCreatedEvent(Account account)
+//     {
+//         Account = account;
+//         OccurredOn = DateTime.UtcNow;
+//     }
+// }
+
+
+
+public record AccountCreatedEvent : DomainEvent
 {
-    public Account Account { get; }
-    public DateTime OccurredOn { get; }
-
-    public AccountCreatedEvent(Account account)
+    public AccountId AccountId { get; }
+    public AccountNumber AccountNumber { get; }
+    public CustomerId CustomerId { get; }
+    public AccountType AccountType { get; }
+    public Money InitialDeposit { get; }
+    public AccountCreatedEvent(AccountId accountId, AccountNumber accountNumber, CustomerId customerId, AccountType accountType, Money initialDeposit)
     {
-        Account = account;
-        OccurredOn = DateTime.UtcNow;
+        AccountId = accountId;
+        AccountNumber = accountNumber;
+        CustomerId = customerId;
+        AccountType = accountType;
+        InitialDeposit = initialDeposit;
     }
-}
 
+}
 
 

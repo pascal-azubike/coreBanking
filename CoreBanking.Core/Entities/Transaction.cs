@@ -29,6 +29,8 @@ public class Transaction
         Timestamp = DateTime.UtcNow;
         Reference = string.IsNullOrEmpty(reference) ? GenerateReference() : reference;
     }
+
+
     private string GenerateReference()
     {
         return $"{Timestamp:yyyMMddHHmmss}--{TransactionId.ToString().Substring(0, 8)}";

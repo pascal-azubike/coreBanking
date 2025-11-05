@@ -7,6 +7,8 @@ namespace CoreBanking.Core.ValueObjects
         public decimal Amount { get; }  // ✅ Renamed from Account to Amount
         public string Currency { get; } = "USD";
 
+        public Money() { }
+
         public Money(decimal amount, string currency = "USD")
         {
             if (amount < 0)
