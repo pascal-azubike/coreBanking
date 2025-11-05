@@ -146,15 +146,9 @@ public class AccountsController : ControllerBase
     {
         _logger.LogInformation("Processing transfer from {AccountNumber}", accountNumber);
 
-        var command = new TransferMoneyCommand
-        {
-            SourceAccountNumber = AccountNumber.Create(accountNumber),
-            DestinationAccountNumber = AccountNumber.Create(request.DestinationAccountNumber),
-            Amount = new Money(request.Amount, request.Currency),
-            Reference = request.Reference,
-            Description = request.Description
-        };
-
+        var command = _mapper.Map<TransferMoneyCommand>(request);
+        command = command with { SourceAccountNumber = AccountNumber.Create(accountNumber) };
+        command = command with { DestinationAccountNumber = AccountNumber.Create(request.DestinationAccountNumber) };
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)

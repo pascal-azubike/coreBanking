@@ -14,6 +14,10 @@ using System.Reflection;
 using CoreBanking.API.Middleware;
 using CoreBanking.API.Mappings;
 using CoreBanking.APP.Customers.Commands.CreateCustomer;
+using CoreBanking.APP.Accounts.Commands.TransferMoney;
+using CoreBanking.APP.Common.Interfaces;
+using CoreBanking.Infrastructure.Services;
+using MediatR;
 
 
 namespace CoreBanking.API;
@@ -41,6 +45,11 @@ public class Program
         // Register UnitOfWork
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
+        // Outbox processor + background service
+        builder.Services.AddScoped<IOutboxMessageProcessor, OutboxMessageProcessor>();
+        builder.Services.AddHostedService<OutboxBackgroundService>();
+        builder.Services.AddScoped<IEventBus, MediatREventBus>();
+
         // builder.Services.AddAutoMapper(cfg => { }, typeof(AccountProfile).Assembly);
 
 
@@ -48,7 +57,7 @@ public class Program
 
         builder.Services.AddAutoMapper(cfg => { },
             typeof(AccountProfile).Assembly,
-            typeof(RequestToCommandProfile).Assembly); // API layer mappings (Request -> Command)
+            typeof(RequestTocommand).Assembly); // API layer mappings (Request -> Command)
 
 
 
@@ -78,10 +87,7 @@ public class Program
         {
             cfg.RegisterServicesFromAssembly(typeof(CreateCustomerCommand).Assembly);
             cfg.RegisterServicesFromAssembly(typeof(CreateAccountCommand).Assembly);
-            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
-            cfg.AddOpenBehavior(typeof(LoggingBehaviour<,>));
-
-            cfg.Lifetime = ServiceLifetime.Scoped;
+            cfg.RegisterServicesFromAssembly(typeof(TransferMoneyCommand).Assembly);
         });
         builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
         builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehaviour<,>));
