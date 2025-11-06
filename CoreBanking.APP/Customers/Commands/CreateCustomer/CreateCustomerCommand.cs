@@ -31,12 +31,22 @@ public class CreateCustomerCommandHandler : IRequestHandler<CreateCustomerComman
 
     public async Task<Result<Guid>> Handle(CreateCustomerCommand request, CancellationToken cancellationToken)
     {
-        // Create customer entity
+        var isEmailExist = await _customerRepository.EmailExistsAsync(request.Email);
+        if (isEmailExist)
+            return Result<Guid>.Failure("failed to create account email already exists");
+
+        var isPhoneExist = await _customerRepository.IsPhoneExistAsync(request.Phone);
+        if (isPhoneExist)
+        {
+            return Result<Guid>.Failure("failed to create account phone already exist for another customer");
+        }
         var customer = new Customer(
             firstName: request.FirstName,
             lastName: request.LastName,
             email: request.Email,
-            phoneNumber: request.Phone
+            phoneNumber: request.Phone,
+            address: request.Address,
+            dateOfBirth: request.DateOfBirth
         );
 
         // Add to repository

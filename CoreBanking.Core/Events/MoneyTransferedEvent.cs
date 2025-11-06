@@ -1,4 +1,5 @@
 
+using CoreBanking.APP.Common;
 using CoreBanking.Core.Entities;
 using CoreBanking.Core.Interfaces;
 using CoreBanking.Core.ValueObjects;
@@ -6,7 +7,7 @@ using CoreBanking.Core.ValueObjects;
 
 namespace CoreBanking.Core.Events;
 
-public class MoneyTransferredEvent : IDomainEvent
+public record MoneyTransferredEvent : DomainEvent
 {
     public Account SourceAccount { get; }
     public Account DestinationAccount { get; }

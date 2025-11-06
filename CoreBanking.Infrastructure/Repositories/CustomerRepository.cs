@@ -51,5 +51,14 @@ namespace CoreBanking.Infrastructure.Repositories
         {
             await _context.SaveChangesAsync();
         }
+
+        public async Task<bool> EmailExistsAsync(string email)
+        {
+            return await _context.Customers.AnyAsync(c => c.Email == email);
+        }
+        public async Task<bool> IsPhoneExistAsync(string phone)
+        {
+            return await _context.Customers.AnyAsync(c => c.PhoneNumber == phone);
+        }
     }
 }

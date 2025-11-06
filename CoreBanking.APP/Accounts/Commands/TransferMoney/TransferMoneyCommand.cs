@@ -9,12 +9,8 @@ namespace CoreBanking.APP.Accounts.Commands.TransferMoney;
 
 public record TransferMoneyCommand : ICommand
 {
-    // public string SourceAccountNumber { get; init; } = string.Empty;
-    // public string DestinationtNumber { get; init; } = string.Empty;
-    // public decimal Amount { get; init; }
-    // public string Currency { get; init; } = "NGN";
-    public AccountNumber SourceAccountNumber { get; init; } = AccountNumber.Create(string.Empty);
-    public AccountNumber DestinationAccountNumber { get; init; } = AccountNumber.Create(string.Empty);
+    public AccountNumber? SourceAccountNumber { get; init; }
+    public AccountNumber? DestinationAccountNumber { get; init; }
     public Money Amount { get; init; } = new Money(0);
     public string Reference { get; init; } = string.Empty;
 
@@ -42,8 +38,8 @@ public class TransferMoneyCommandHandler : IRequestHandler<TransferMoneyCommand,
     {
         try
         {
-            var sourceAccount = await _accountRepository.GetByAccountNumberAsync(new AccountNumber(request.SourceAccountNumber));
-            var destAccount = await _accountRepository.GetByAccountNumberAsync(new AccountNumber(request.DestinationAccountNumber));
+            var sourceAccount = await _accountRepository.GetByAccountNumberAsync(request.SourceAccountNumber);
+            var destAccount = await _accountRepository.GetByAccountNumberAsync(request.DestinationAccountNumber);
 
             if (sourceAccount == null) return Result.Failure("Source account not found");
             if (destAccount == null) return Result.Failure("Destination account not found");

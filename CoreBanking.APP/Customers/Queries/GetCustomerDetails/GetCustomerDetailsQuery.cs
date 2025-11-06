@@ -2,6 +2,7 @@
 using MediatR;
 using CoreBanking.APP.Common.Models;
 using CoreBanking.Core.Interfaces;
+using CoreBanking.APP.Accounts.Queries.GetAccountDetails;
 
 
 namespace CoreBanking.APP.Customers.Queries.GetCustomerDetails;
@@ -29,6 +30,7 @@ public class GetCustomersDetailsQueryHandler : IRequestHandler<GetCustomerDetail
     {
         var customer = await _customerRepository.GetByIdAsync(CustomerId.Create(request.CustomerId));
 
+        Console.WriteLine(customer);
         if (customer == null)
             return Result<CustomerDetailsDto>.Failure("Account not found");
 
@@ -40,7 +42,15 @@ public class GetCustomersDetailsQueryHandler : IRequestHandler<GetCustomerDetail
             Email = customer.Email,
             Phone = customer.PhoneNumber,
             DateRegistered = customer.DateCreated,
-            IsActive = customer.IsActive
+            IsActive = customer.IsActive,
+            Address = customer.Address,
+            DateOfBirth = customer.DateOfBirth,
+            Accounts = [.. customer.Accounts
+        .Select(a => new AccountDetailsDto
+        {
+            AccountNumber = a.AccountNumber,
+            Balance = a.Balance,
+        })],
         };
 
         return Result<CustomerDetailsDto>.Success(dto);

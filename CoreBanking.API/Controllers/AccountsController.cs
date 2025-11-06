@@ -12,75 +12,6 @@ using CoreBanking.API.Models;
 using CoreBanking.API.Models.Requests;
 
 namespace CoreBanking.API.Controllers;
-// {
-//     [ApiController]
-//     [Route("api/[controller]")]
-//     public class AccountController : ControllerBase
-//     {
-//         private readonly IAccountRepository _accountRepository;
-//         private readonly IMediator _mediator;
-
-//         public AccountController(IAccountRepository accountRepository, IMediator mediator)
-//         {
-//             _accountRepository = accountRepository;
-//             _mediator = mediator;
-//         }
-
-//         [HttpGet]
-//         public async Task<IActionResult> GetAllAccounts()
-//         {
-//             var accounts = await _accountRepository.GetAllAsync();
-//             return Ok(accounts);
-//         }
-
-//         [HttpGet("{id:guid}")]
-//         public async Task<IActionResult> GetAccount(Guid id)
-//         {
-//             var accountId = AccountId.Create(id);
-
-//             var account = await _accountRepository.GetByIdAsync(accountId);
-//             if (account == null)
-//                 return NotFound($"Account with ID {id} not found.");
-
-//             return Ok(account);
-//         }
-
-//         // ─────────────────────────────────────────────────────────────
-//         // COMMAND: Create Account
-//         // ─────────────────────────────────────────────────────────────
-//         [HttpPost("create")]
-//         public async Task<IActionResult> CreateAccount(CreateAccountCommand command)
-//         {
-//             var result = await _mediator.Send(command);
-
-//             if (result.IsSuccess)
-//                 return Ok(result.Data);
-//             else
-//                 return BadRequest(result.Errors);
-//         }
-
-//         // ─────────────────────────────────────────────────────────────
-//         // QUERY: Get Account Details (Using CQRS Pattern)
-//         // ─────────────────────────────────────────────────────────────
-//         // STEP 1: Controller receives request and creates Query
-//         [HttpGet("details/{accountNumber}")]
-//         public async Task<IActionResult> GetAccountDetails(string accountNumber)
-//         {
-//             // Framework creates GetAccountDetailsQuery from route parameter
-//             var query = new GetAccountDetailsQuery { AccountNumber = accountNumber };
-
-//             // ─────────────────────────────────────────────────────────────
-//             // STEP 2: Controller sends Query to Handler via MediatR
-//             // ─────────────────────────────────────────────────────────────
-//             var result = await _mediator.Send(query);
-
-//             if (result.IsSuccess)
-//                 return Ok(result.Data);
-//             else
-//                 return NotFound(result.Errors);
-//         }
-//     }
-// }
 
 
 
@@ -136,24 +67,28 @@ public class AccountsController : ControllerBase
             ApiResponse<Guid>.CreateSuccess(result.Data!));
     }
 
+    /// <summary>
+    /// Transfer money between accounts
+    /// </summary>
+    /// <param name="sourceaccountNumber">Source account number</param>
+    /// <param name="destinationaccountNumber">Source account number</param>
+    /// <param name="request">Transfer details</param>
+    /// <returns>Transfer operation result</returns>
+    /// <response code="200">Transfer completed successfully</response>
+    /// <response code="400">Invalid transfer request</response>
+    /// <response code="409">Business rule violation (e.g., insufficient funds)</response>
     [HttpPost("{accountNumber}/transfer")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse>> TransferMoney(
-        string accountNumber,
+        string sourceaccountNumber,
         [FromBody] TransferMoneyRequest request)
     {
-        _logger.LogInformation("Processing transfer from {AccountNumber}", accountNumber);
+        _logger.LogInformation("Processing transfer from {AccountNumber}", sourceaccountNumber);
 
-        var command = new TransferMoneyCommand
-        {
-            SourceAccountNumber = AccountNumber.Create(accountNumber),
-            DestinationAccountNumber = AccountNumber.Create(request.DestinationAccountNumber),
-            Amount = new Money(request.Amount, request.Currency),
-            Reference = request.Reference,
-            Description = request.Description
-        };
+        var command = _mapper.Map<TransferMoneyCommand>(request);
+        command = command with { SourceAccountNumber = AccountNumber.Create(sourceaccountNumber) };
 
         var result = await _mediator.Send(command);
 
