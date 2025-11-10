@@ -17,6 +17,13 @@ public class GlobalExceptionHandlerMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
+        // this if checks helps me skip the global exception handler middleware for gRPC requests and use the register grpc exception interceptor instead registered in Program.cs
+        if (context.Request.ContentType?.StartsWith("application/grpc") == true)
+        {
+            await _next(context);
+            return;
+        }
+
         try
         {
             await _next(context);

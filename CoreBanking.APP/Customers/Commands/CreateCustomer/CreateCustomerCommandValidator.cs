@@ -21,7 +21,7 @@ public class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCo
             .MaximumLength(255)
             .WithMessage("Email already exists");
 
-        RuleFor(x => x.Phone)
+        RuleFor(x => x.PhoneNumber)
             .MaximumLength(20);
     }
 }

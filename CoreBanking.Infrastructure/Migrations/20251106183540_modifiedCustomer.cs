@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CoreBanking.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class addedDateofbirthandAddress : Migration
+    public partial class modifiedCustomer : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -26,7 +26,9 @@ namespace CoreBanking.Infrastructure.Migrations
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     Address = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    DateOfBirth = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    DateOfBirth = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    BVN = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    CreditScore = table.Column<int>(type: "int", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -107,13 +109,13 @@ namespace CoreBanking.Infrastructure.Migrations
 
             migrationBuilder.InsertData(
                 table: "Customers",
-                columns: new[] { "CustomerId", "Address", "DateCreated", "DateOfBirth", "DeletedAt", "DeletedBy", "Email", "FirstName", "IsActive", "IsDeleted", "LastName", "PhoneNumber" },
-                values: new object[] { new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"), "wema bank ilupeju lagos state", new DateTime(2025, 10, 5, 17, 35, 26, 803, DateTimeKind.Utc).AddTicks(6443), new DateTime(2025, 11, 4, 17, 35, 26, 803, DateTimeKind.Utc).AddTicks(6452), null, null, "alice.johnson@email.com", "Alice", true, false, "Johnson", "555-0101" });
+                columns: new[] { "CustomerId", "Address", "BVN", "CreditScore", "DateCreated", "DateOfBirth", "DeletedAt", "DeletedBy", "Email", "FirstName", "IsActive", "IsDeleted", "LastName", "PhoneNumber" },
+                values: new object[] { new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"), "NO 9 idotun street ", "20000000000", 40, new DateTime(2025, 10, 7, 18, 35, 37, 609, DateTimeKind.Utc).AddTicks(9791), new DateTime(1995, 11, 6, 18, 35, 37, 609, DateTimeKind.Utc).AddTicks(9767), null, null, "alice.johnson@email.com", "Alice", true, false, "Johnson", "555-0101" });
 
             migrationBuilder.InsertData(
                 table: "Accounts",
                 columns: new[] { "AccountId", "AccountNumber", "AccountType", "CustomerId", "DateOpened", "DeletedAt", "DeletedBy", "IsActive", "IsDeleted", "BalanceAmount", "Currency" },
-                values: new object[] { new Guid("c3d4e5f6-3456-7890-cde1-345678901cde"), "1000000001", "Checking", new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"), new DateTime(2025, 10, 15, 17, 35, 26, 803, DateTimeKind.Utc).AddTicks(6959), null, null, true, false, 1500.00m, "NGN" });
+                values: new object[] { new Guid("c3d4e5f6-3456-7890-cde1-345678901cde"), "1000000001", "Checking", new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"), new DateTime(2025, 10, 17, 18, 35, 37, 610, DateTimeKind.Utc).AddTicks(69), null, null, true, false, 1500.00m, "NGN" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Accounts_CustomerId",

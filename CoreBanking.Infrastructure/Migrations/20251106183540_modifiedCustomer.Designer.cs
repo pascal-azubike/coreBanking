@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CoreBanking.Infrastructure.Migrations
 {
     [DbContext(typeof(BankingDbContext))]
-    [Migration("20251104173527_addedDateofbirthandAddress")]
-    partial class addedDateofbirthandAddress
+    [Migration("20251106183540_modifiedCustomer")]
+    partial class modifiedCustomer
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -77,7 +77,7 @@ namespace CoreBanking.Infrastructure.Migrations
                             AccountNumber = "1000000001",
                             AccountType = "Checking",
                             CustomerId = new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"),
-                            DateOpened = new DateTime(2025, 10, 15, 17, 35, 26, 803, DateTimeKind.Utc).AddTicks(6959),
+                            DateOpened = new DateTime(2025, 10, 17, 18, 35, 37, 610, DateTimeKind.Utc).AddTicks(69),
                             IsActive = true,
                             IsDeleted = false
                         });
@@ -91,6 +91,13 @@ namespace CoreBanking.Infrastructure.Migrations
                     b.Property<string>("Address")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("BVN")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CreditScore")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("DateCreated")
                         .HasColumnType("datetime2");
@@ -144,9 +151,11 @@ namespace CoreBanking.Infrastructure.Migrations
                         new
                         {
                             CustomerId = new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"),
-                            Address = "wema bank ilupeju lagos state",
-                            DateCreated = new DateTime(2025, 10, 5, 17, 35, 26, 803, DateTimeKind.Utc).AddTicks(6443),
-                            DateOfBirth = new DateTime(2025, 11, 4, 17, 35, 26, 803, DateTimeKind.Utc).AddTicks(6452),
+                            Address = "NO 9 idotun street ",
+                            BVN = "20000000000",
+                            CreditScore = 40,
+                            DateCreated = new DateTime(2025, 10, 7, 18, 35, 37, 609, DateTimeKind.Utc).AddTicks(9791),
+                            DateOfBirth = new DateTime(1995, 11, 6, 18, 35, 37, 609, DateTimeKind.Utc).AddTicks(9767),
                             Email = "alice.johnson@email.com",
                             FirstName = "Alice",
                             IsActive = true,

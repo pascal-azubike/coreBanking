@@ -42,11 +42,13 @@ public class BankingDbContext : DbContext
             LastName = "Johnson",
             Email = "alice.johnson@email.com",
             PhoneNumber = "555-0101",
-            Address = "wema bank ilupeju lagos state",
+            BVN = "20000000000",
+            Address = "NO 9 idotun street ",
+            CreditScore = 40,
+            DateOfBirth = DateTime.UtcNow.AddYears(-30),
             DateCreated = DateTime.UtcNow.AddDays(-30),
             IsActive = true,
             IsDeleted = false,
-            DateOfBirth = DateTime.UtcNow,
         }
         );
 

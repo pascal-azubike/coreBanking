@@ -1,9 +1,8 @@
 using System;
 using AutoMapper;
 using CoreBanking.APP.Accounts.Commands.CreateAccount;
-using CoreBanking.APP.Accounts.Commands.TransferMoney;
 using CoreBanking.APP.Accounts.Queries.GetAccountDetails;
-using CoreBanking.APP.Accounts.Queries.GetTransactionHistory;
+
 using CoreBanking.Core.ValueObjects;
 
 using Grpc.Core;
@@ -76,6 +75,7 @@ public class AccountGrpcService : AccountService.AccountServiceBase
             return new CreateAccountResponse
             {
                 AccountId = result.Data!.ToString(),
+
                 AccountNumber = "TEMP", // Would come from created account
                 Message = "Account created successfully"
             };
