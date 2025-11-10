@@ -196,7 +196,7 @@ namespace CoreBanking.API
 
             builder.Services.AddSingleton<IEventPublisher, ServiceBusEventPublisher>();
             builder.Services.AddScoped<IDomainEventDispatcher, ServiceBusEventDispatcher>();
-            // builder.Services.AddTransient<IResilienceService, ResilienceService>();
+
 
             var app = builder.Build();
 
