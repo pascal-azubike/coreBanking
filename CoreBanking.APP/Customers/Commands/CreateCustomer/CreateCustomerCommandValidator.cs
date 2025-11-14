@@ -1,28 +1,47 @@
-using CoreBanking.Core.Interfaces;
-using FluentValidation;
+﻿using FluentValidation;
 
-namespace CoreBanking.APP.Customers.Commands.CreateCustomer;
 
-public class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCommand>
+namespace CoreBanking.APP.Customers.Commands.CreateCustomer
 {
-    public CreateCustomerCommandValidator(ICustomerRepository customerRepository)
+
+    public class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCommand>
     {
-        RuleFor(x => x.FirstName)
-            .NotEmpty()
-            .MaximumLength(100);
+        public CreateCustomerCommandValidator()
+        {
+            RuleFor(x => x.FirstName)
+                .NotEmpty().WithMessage("First name is required")
+                .MaximumLength(100).WithMessage("First name cannot exceed 100 characters");
 
-        RuleFor(x => x.LastName)
-            .NotEmpty()
-            .MaximumLength(100);
+            RuleFor(x => x.LastName)
+                .NotEmpty().WithMessage("Last name is required")
+                .MaximumLength(100).WithMessage("Last name cannot exceed 100 characters");
 
-        RuleFor(x => x.Email)
-            .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(255)
-            .WithMessage("Email already exists");
+            RuleFor(x => x.Email)
+                .NotEmpty().WithMessage("Email is required")
+                .EmailAddress().WithMessage("Invalid email format")
+                .MaximumLength(255).WithMessage("Email cannot exceed 255 characters");
 
-        RuleFor(x => x.PhoneNumber)
-            .MaximumLength(20);
+            RuleFor(x => x.PhoneNumber)
+                    .NotEmpty().WithMessage("Phone number is required")
+                    .Matches(@"^\d{11}$").WithMessage("Phone number must be exactly 11 digits and contain only digits");
+
+            RuleFor(x => x.Address)
+                .NotEmpty().WithMessage("Address is required")
+                .MaximumLength(500).WithMessage("Address cannot exceed 500 characters");
+
+            RuleFor(x => x.DateOfBirth)
+                .NotEmpty().WithMessage("Date of birth is required")
+                .Must(BeValidAge).WithMessage("Customer must be at least 18 years old")
+                .LessThan(DateTime.UtcNow).WithMessage("Date of birth cannot be in the future");
+        }
+
+        private bool BeValidAge(DateTime dateOfBirth)
+        {
+            var age = DateTime.UtcNow.Year - dateOfBirth.Year;
+            if (dateOfBirth.Date > DateTime.UtcNow.AddYears(-age)) age--;
+            return age >= 18;
+        }
+
     }
 }
 

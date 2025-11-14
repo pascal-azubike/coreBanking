@@ -1,13 +1,9 @@
-
-
-
 using System.Text.Json;
 using CoreBanking.APP.Common.Interfaces;
 using CoreBanking.Core.Interfaces;
 using CoreBanking.Infrastructure.Data;
 using CoreBanking.Infrastructure.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace CoreBanking.Infrastructure.Services;

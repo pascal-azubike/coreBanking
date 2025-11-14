@@ -1,27 +1,34 @@
 
 using CoreBanking.APP.Common;
-using CoreBanking.Core.Entities;
-using CoreBanking.Core.Interfaces;
 using CoreBanking.Core.ValueObjects;
-
+using MediatR;
 
 namespace CoreBanking.Core.Events;
 
-public record MoneyTransferredEvent : DomainEvent
+public record MoneyTransferedEvent : DomainEvent, INotification
 {
-    public Account SourceAccount { get; }
-    public Account DestinationAccount { get; }
+    public TransactionId TransactionId { get; }
+    public AccountNumber SourceAccountNumber { get; }
+    public AccountNumber DestinationAccountNumber { get; }
     public Money Amount { get; }
     public string Reference { get; }
-    public DateTime OccurredOn { get; }
+    public DateTime TransferDate { get; }
+    public Guid EventId { get; } = Guid.NewGuid();
+    public string EventType { get; } = nameof(MoneyTransferedEvent);
+    public DateTime OccurredOn { get; } = DateTime.UtcNow;
+    public string TransactionType { get; } = "Transfer";
 
-    public MoneyTransferredEvent(Account sourceAccount, Account destinationAccount, Money amount, string reference)
+
+    public MoneyTransferedEvent(TransactionId transactionId, AccountNumber sourceAccountNumber,
+        AccountNumber destinationAccountNumber, Money amount, string reference)
     {
-        SourceAccount = sourceAccount;
-        DestinationAccount = destinationAccount;
+        TransactionId = transactionId;
+        SourceAccountNumber = sourceAccountNumber;
+        DestinationAccountNumber = destinationAccountNumber;
         Amount = amount;
         Reference = reference;
-        OccurredOn = DateTime.UtcNow;
+        TransferDate = DateTime.UtcNow;
     }
 }
+
 

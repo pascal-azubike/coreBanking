@@ -1,7 +1,4 @@
-
-
 using CoreBanking.API.Extensions;
-using CoreBanking.Infrastructure.External.Resilience;
 using CoreBanking.API.gRPC.Services;
 using CoreBanking.API.Hubs;
 using CoreBanking.API.Hubs.EventHandlers;
@@ -12,125 +9,213 @@ using CoreBanking.API.Services;
 using CoreBanking.APP.Accounts.Commands.CreateAccount;
 using CoreBanking.APP.Accounts.Commands.CreatedAccount;
 using CoreBanking.APP.Accounts.EventHandlers;
+using CoreBanking.APP.BackgroundJobs;
 using CoreBanking.APP.Common.Behaviors;
 using CoreBanking.APP.Common.Interfaces;
 using CoreBanking.APP.Common.Mappings;
+using CoreBanking.APP.Common.Models;
+using CoreBanking.APP.External.HttpClients;
+using CoreBanking.APP.External.Interfaces;
 using CoreBanking.Application.Common.Interfaces;
+using CoreBanking.Core.BackgroundJobs;
 using CoreBanking.Core.Events;
 using CoreBanking.Core.Interfaces;
+using CoreBanking.Infrastructure.BackgroundJobs;
 using CoreBanking.Infrastructure.Data;
-
+using CoreBanking.Infrastructure.External.Resilience;
 using CoreBanking.Infrastructure.Repositories;
+using CoreBanking.Infrastructure.ServiceBus;
+using CoreBanking.Infrastructure.ServiceBus.Handlers;
 using CoreBanking.Infrastructure.Services;
+using CoreBankingTest.DAL.ServiceBus;
+
 using FluentValidation;
+using Hangfire;
+using Hangfire.Storage;
 using MediatR;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using Polly;
 using Polly.Extensions.Http;
-using CoreBanking.APP.External.Interfaces;
-using CoreBanking.APP.External.HttpClients;
-using CoreBanking.API.gRPC.Interceptors;
-using CoreBanking.APP.Common.Models;
-using Azure.Messaging.ServiceBus;
-using CoreBanking.Infrastructure.ServiceBus;
-// using Polly.Extensions.Http;
 
 namespace CoreBanking.API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
-
-            // ------------------- SERVICES -------------------
-
+            // =====================================================================
+            // DATABASE
+            // =====================================================================
             builder.Services.AddDbContext<BankingDbContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-            // Core dependencies
-            builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
+            // =====================================================================
+            // CORE & INFRASTRUCTURE
+            // =====================================================================
             builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+            builder.Services.AddScoped<ICustomerRepository, CustomerRepository>();
             builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
-            builder.Services.AddHttpClient<ICreditScoringServiceClient, CreditScoringServiceClient>(client =>
- {
-     client.BaseAddress = new Uri(builder.Configuration["CreditScoringApi:BaseUrl"] ?? "https://api.example.com");
-     client.DefaultRequestHeaders.Add("Accept", "application/json");
- });
+            builder.Services.AddSingleton<IEventPublisher, ServiceBusEventPublisher>();
 
-            // Event handlers
+            // =====================================================================
+            // EXTERNAL SERVICES + RESILIENCE
+            // =====================================================================
+            builder.Services.AddHttpClient<ICreditScoringServiceClient, CreditScoringServiceClient>(client =>
+            {
+                client.BaseAddress = new Uri(builder.Configuration["CreditScoringApi:BaseUrl"] ?? "https://api.example.com");
+                client.DefaultRequestHeaders.Add("Accept", "application/json");
+            });
+
+            builder.Services.AddSingleton<ISimulatedCreditScoringService, SimulatedCreditScoringService>();
+            builder.Services.AddSingleton<IResilientHttpClientService, ResilientHttpClientService>();
+            builder.Services.AddScoped<IResilienceService, ResilienceService>();
+            builder.Services.Configure<ResilienceOptions>(builder.Configuration.GetSection("Resilience"));
+
+            // Hangfire Configuration
+            builder.Services.Configure<HangfireConfiguration>(builder.Configuration.GetSection("Hangfire"));
+            builder.Services.AddHangfireServices(builder.Configuration);
+
+            builder.Services.AddSingleton<LogJobFilter>();
+
+            builder.Services.AddHangfire(config => config
+                .UseSqlServerStorage(builder.Configuration.GetConnectionString("HangfireConnection")));
+
+            builder.Services.AddHangfireServer();
+
+            // Background Job Services
+            builder.Services.AddScoped<IDailyStatementService, DailyStatementService>();
+            builder.Services.AddScoped<IInterestCalculationService, InterestCalculationService>();
+            builder.Services.AddScoped<IAccountMaintenanceService, AccountMaintenanceService>();
+            builder.Services.AddScoped<IFailedJobHandler, FailedJobHandler>();
+            builder.Services.AddScoped<IJobInitializationService, JobInitializationService>();
+            builder.Services.AddScoped<IJobMonitoringService, JobMonitoringService>();
+
+            // =====================================================================
+            // AZURE SERVICE BUS (MOCK-SAFE CONFIG)
+            // =====================================================================
+            builder.Services.Configure<ServiceBusConfiguration>(builder.Configuration.GetSection("ServiceBus"));
+            builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<ServiceBusConfiguration>>().Value);
+
+            builder.Services.AddSingleton<IServiceBusClientFactory>(provider =>
+            {
+                var env = provider.GetRequiredService<IHostEnvironment>();
+                var logger = provider.GetRequiredService<ILogger<ServiceBusClientFactory>>();
+                var config = provider.GetRequiredService<IOptions<ServiceBusConfiguration>>().Value;
+
+                var connectionString = env.IsDevelopment() || string.IsNullOrWhiteSpace(config.ConnectionString)
+                    ? "Endpoint=sb://mock-servicebus/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=mock"
+                    : config.ConnectionString;
+
+                return new ServiceBusClientFactory(connectionString, logger);
+            });
+
+            builder.Services.AddSingleton<ServiceBusAdministration>(provider =>
+            {
+                var env = provider.GetRequiredService<IHostEnvironment>();
+                var logger = provider.GetRequiredService<ILogger<ServiceBusAdministration>>();
+                var config = provider.GetRequiredService<IOptions<ServiceBusConfiguration>>().Value;
+
+                var connectionString = env.IsDevelopment() || string.IsNullOrWhiteSpace(config.ConnectionString)
+                    ? "Endpoint=sb://mock-servicebus/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=mock"
+                    : config.ConnectionString;
+
+                return new ServiceBusAdministration(connectionString, config, logger);
+            });
+
+            builder.Services.AddSingleton<IBankingServiceBusSender>(provider =>
+            {
+                var logger = provider.GetRequiredService<ILogger<BankingServiceBusSender>>();
+                var configuration = provider.GetRequiredService<IConfiguration>();
+
+                var conn = configuration.GetConnectionString("ServiceBus")
+                    ?? "Endpoint=sb://mock-servicebus/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=mock";
+
+                return new BankingServiceBusSender(conn, logger);
+            });
+
+            builder.Services.AddSingleton<IDeadLetterQueueProcessor, DeadLetterQueueProcessor>();
+            builder.Services.AddSingleton<CustomerEventServiceBusHandler>();
+            builder.Services.AddSingleton<TransactionEventServiceBusHandler>();
+
+            builder.Services.AddHostedService<MessageProcessingService>();
+            builder.Services.AddHostedService<DeadLetterQueueMonitorService>();
+
+            // Fraud detection (mock-safe)
+            builder.Services.AddScoped<IFraudDetectionService, MockFraudDetectionService>();
+
+            // =====================================================================
+            // DOMAIN EVENT HANDLERS
+            // =====================================================================
             builder.Services.AddTransient<INotificationHandler<AccountCreatedEvent>, AccountCreatedEventHandler>();
             builder.Services.AddTransient<INotificationHandler<MoneyTransferedEVent>, MoneyTransferedEventHandler>();
             builder.Services.AddTransient<INotificationHandler<InsufficientFundsEvent>, InsufficientFundsEventHandler>();
             builder.Services.AddTransient<INotificationHandler<MoneyTransferedEVent>, RealTimeNotificationEventHandler>();
 
-            // Pipeline behaviors
+            // =====================================================================
+            // PIPELINE BEHAVIORS (MEDIATR)
+            // =====================================================================
             builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(DomainEventsBehavior<,>));
             builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
             builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehaviour<,>));
-            builder.Services.AddSignalR(options =>
-              {
-                  options.EnableDetailedErrors = builder.Environment.IsDevelopment();
-                  options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-                  options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
-                  options.MaximumReceiveMessageSize = 64 * 1024; // 64KB
-              })
-              .AddMessagePackProtocol();
 
-            // Add connection state management
-            builder.Services.AddSingleton<ConnectionStateService>();
-
-            // Add hosted services
-            builder.Services.AddHostedService<TransactionBroadcastService>();
-
-            // Add external HTTP clients with resilience
-            builder.Services.AddExternalHttpClients(builder.Configuration);
-
-            // Add resilience services
-            builder.Services.AddSingleton<IResilientHttpClientService, ResilientHttpClientService>();
-
-            builder.Services.AddSingleton(HttpPolicyExtensions
-     .HandleTransientHttpError()
-     .OrResult(msg => !msg.IsSuccessStatusCode)
-     .WaitAndRetryAsync(
-         retryCount: 3,
-         sleepDurationProvider: retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
-         onRetry: (outcome, timespan, retryCount, context) =>
-         {
-             var logger = ContextExtensions.GetLogger(context);
-
-             logger?.LogWarning("Retry {RetryCount} after {Delay}ms",
-                 retryCount, timespan.TotalMilliseconds);
-         }));
-
-            // gRPC + Reflection
-            builder.Services.AddGrpc(options =>
-            {
-                options.EnableDetailedErrors = true;
-                options.Interceptors.Add<ExceptionInterceptor>(); // I added this for the gRPC service to handle exceptions and not the global exception handler middleware
-            });
+            // =====================================================================
+            // gRPC
+            // =====================================================================
+            builder.Services.AddGrpc(options => options.EnableDetailedErrors = true);
             builder.Services.AddGrpcReflection();
 
-            // SignalR
-            builder.Services.AddSignalR();
-
-            // CORS for development (allows browser clients to connect)
-            builder.Services.AddCors(options =>
+            // =====================================================================
+            // SIGNALR
+            // =====================================================================
+            builder.Services.AddSignalR(options =>
             {
-                options.AddDefaultPolicy(policy =>
-                {
-                    policy.AllowAnyOrigin()
-                          .AllowAnyMethod()
-                          .AllowAnyHeader();
-                });
-            });
+                options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+                options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+                options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+                options.MaximumReceiveMessageSize = 64 * 1024; // 64KB
+            }).AddMessagePackProtocol();
 
-            // MediatR setup
+            builder.Services.AddSingleton<ConnectionStateService>();
+            builder.Services.AddHostedService<TransactionBroadcastService>();
+            builder.Services.AddScoped<INotificationBroadcaster, NotificationBroadcaster>();
+
+            // =====================================================================
+            // POLLY
+            // =====================================================================
+            builder.Services.AddSingleton(HttpPolicyExtensions
+                .HandleTransientHttpError()
+                .OrResult(msg => !msg.IsSuccessStatusCode)
+                .WaitAndRetryAsync(
+                    retryCount: 3,
+                    sleepDurationProvider: retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
+                    onRetry: (outcome, timespan, retryCount, context) =>
+                    {
+                        var logger = ContextExtensions.GetLogger(context);
+                        logger?.LogWarning("Retry {RetryCount} after {Delay}ms", retryCount, timespan.TotalMilliseconds);
+                    }));
+
+            builder.Services.AddSingleton<AdvancedPollyPolicies>();
+
+            // =====================================================================
+            // VALIDATION, MAPPING & OUTBOX
+            // =====================================================================
+            builder.Services.AddValidatorsFromAssembly(typeof(CreateAccountCommandValidator).Assembly);
+            builder.Services.AddAutoMapper(cfg => { }, typeof(AccountProfile).Assembly);
+            builder.Services.AddAutoMapper(cfg => { }, typeof(AccountGrpcProfile).Assembly);
+
+            builder.Services.AddScoped<IOutboxMessageProcessor, OutboxMessageProcessor>();
+            builder.Services.AddHostedService<OutboxBackgroundService>();
+
+            // =====================================================================
+            // MEDIATR CONFIGURATION
+            // =====================================================================
             builder.Services.AddMediatR(cfg =>
             {
                 cfg.RegisterServicesFromAssembly(typeof(CreateAccountCommand).Assembly);
@@ -139,18 +224,9 @@ namespace CoreBanking.API
                 cfg.AddOpenBehavior(typeof(DomainEventsBehavior<,>));
             });
 
-            // Validation and mapping
-            builder.Services.AddValidatorsFromAssembly(typeof(CreateAccountCommandValidator).Assembly);
-            builder.Services.AddAutoMapper(cfg => { }, typeof(AccountProfile).Assembly);
-            builder.Services.AddAutoMapper(cfg => { }, typeof(AccountGrpcProfile).Assembly);
-
-            // Outbox
-            builder.Services.AddScoped<IOutboxMessageProcessor, OutboxMessageProcessor>();
-            builder.Services.AddHostedService<OutboxBackgroundService>();
-
-            builder.Services.AddScoped<INotificationHandler<MoneyTransferedEVent>, RealTimeNotificationEventHandler>();
-
-            // Controllers + Swagger
+            // =====================================================================
+            // CONTROLLERS + SWAGGER
+            // =====================================================================
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(c =>
@@ -163,48 +239,31 @@ namespace CoreBanking.API
                 });
             });
 
-            // Kestrel multi-protocol setup
+            // =====================================================================
+            // KESTREL (HTTP/1.1 + HTTP/2)
+            // =====================================================================
             builder.WebHost.ConfigureKestrel(options =>
             {
-                // HTTP/1.1 for REST, Swagger, etc.
                 options.ListenLocalhost(5037, o => o.Protocols = HttpProtocols.Http1);
-
-                // HTTP/1.1 and HTTP/2 for gRPC, SignalR, and static files
-                // This allows the same port to serve both gRPC (HTTP/2) and SignalR/HTML (HTTP/1.1)
                 options.ListenLocalhost(7288, o =>
                 {
                     o.UseHttps();
-
+                    o.Protocols = HttpProtocols.Http2;
                 });
             });
 
-            builder.Services.Configure<ResilienceOptions>(builder.Configuration.GetSection("Resilience"));
-
-            // Add advanced Polly policies
-            builder.Services.AddSingleton<AdvancedPollyPolicies>();
-
-            // Add simulated external services
-            builder.Services.AddSingleton<ISimulatedCreditScoringService, SimulatedCreditScoringService>();
-
-            // Add Azure Service Bus (simulated for now - will configure properly in subscequent class)
-            // builder.Services.AddSingleton<IServiceBusSender>(provider =>
-            // {
-            //     var logger = provider.GetRequiredService<ILogger<ServiceBusSender>>();
-            //     // For today, we'll use a mock. Tomorrow we'll add real Azure Service Bus connection
-            //     return new MockServiceBusSender(logger);
-            // });
-
-            builder.Services.AddSingleton<IEventPublisher, ServiceBusEventPublisher>();
-            builder.Services.AddScoped<IDomainEventDispatcher, ServiceBusEventDispatcher>();
+            builder.Services.AddScoped<IMonitoringApi>(sp => JobStorage.Current.GetMonitoringApi());
 
 
+            // =====================================================================
+            // APP PIPELINE
+            // =====================================================================
             var app = builder.Build();
 
-            // ------------------- PIPELINE -------------------
-
             app.UseHttpsRedirection();
-
-            app.UseStaticFiles(); // Enables wwwroot
+            app.UseStaticFiles();
+            app.UseAuthorization();
+            app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 
             if (app.Environment.IsDevelopment())
             {
@@ -218,33 +277,56 @@ namespace CoreBanking.API
                 app.MapGrpcReflectionService();
             }
 
-            app.UseAuthorization();
+            // Ensure mock-safe Service Bus setup
+            using (var scope = app.Services.CreateScope())
+            {
+                var alogger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+                var admin = scope.ServiceProvider.GetRequiredService<ServiceBusAdministration>();
 
-            app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
+                try
+                {
+                    await admin.EnsureInfrastructureExistsAsync();
+                }
+                catch (Exception ex)
+                {
+                    alogger.LogWarning(ex, "[Startup] Skipping Service Bus setup (mock or offline).");
+                }
+            }
 
-            // ------------------- ROUTING -------------------
+            // Hangfire Global Filters
+            var logger = app.Services.GetRequiredService<ILogger<Program>>();
+            using (var scope = app.Services.CreateScope())
+            {
+                var filter = scope.ServiceProvider.GetRequiredService<LogJobFilter>();
+                GlobalJobFilters.Filters.Add(filter);
 
-            // REST API
+                logger.LogInformation("LogJobFilter registered globally");
+            }
+
+            // Hangfire Dashboard (secured)
+            app.UseHangfireDashboardWithAuth();
+
+            // Initialize jobs on startup
+            using (var scope = app.Services.CreateScope())
+            {
+                var jobInitialization = scope.ServiceProvider.GetRequiredService<IJobInitializationService>();
+                await jobInitialization.InitializeRecurringJobsAsync();
+                await jobInitialization.RegisterOneTimeJobsAsync();
+            }
+
+            // =====================================================================
+            // ROUTING
+            // =====================================================================
             app.MapControllers();
-
-
-            // gRPC endpoints
             app.MapGrpcService<AccountGrpcService>();
             app.MapGrpcService<EnhancedAccountGrpcService>();
 
-            // SignalR hub
-            app.MapHub<EnhancedNotificationHub>("/hubs/enhanced-notifications");
             app.MapHub<NotificationHub>("/hubs/notifications");
-            app.MapHub<EnhancedTransactionHub>("/hubs/transactions"); // Use EnhancedTransactionHub for advanced features (SubscribeToTransactions, GetConnectionStats)
-            app.MapHub<TransactionHub>("/hubs/transactions-basic"); // Keep basic TransactionHub on different path
+            app.MapHub<EnhancedNotificationHub>("/hubs/enhanced-notifications");
+            app.MapHub<TransactionHub>("/hubs/transactions");
 
-            // Static file fallback (optional)
             app.MapFallbackToFile("index.html");
-            app.UseWebSockets();
-
-
-            // Root landing page
-            app.MapGet("/", () => "CoreBanking API is running. Visit /swagger for REST or use gRPC client.");
+            app.MapGet("/", () => "CoreBanking API is running. Visit /swagger for REST or use a gRPC client.");
 
             app.Run();
         }

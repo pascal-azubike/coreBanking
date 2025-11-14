@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CoreBanking.Infrastructure.Migrations
 {
     [DbContext(typeof(BankingDbContext))]
-    [Migration("20251106183540_modifiedCustomer")]
-    partial class modifiedCustomer
+    [Migration("20251113111826_newMigration")]
+    partial class newMigration
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -77,7 +77,7 @@ namespace CoreBanking.Infrastructure.Migrations
                             AccountNumber = "1000000001",
                             AccountType = "Checking",
                             CustomerId = new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"),
-                            DateOpened = new DateTime(2025, 10, 17, 18, 35, 37, 610, DateTimeKind.Utc).AddTicks(69),
+                            DateOpened = new DateTime(2024, 10, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             IsActive = true,
                             IsDeleted = false
                         });
@@ -142,20 +142,17 @@ namespace CoreBanking.Infrastructure.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.HasIndex("PhoneNumber")
-                        .IsUnique();
-
                     b.ToTable("Customers");
 
                     b.HasData(
                         new
                         {
                             CustomerId = new Guid("a1b2c3d4-1234-5678-9abc-123456789abc"),
-                            Address = "NO 9 idotun street ",
-                            BVN = "20000000000",
+                            Address = "13, Oshinowo street , abule osho",
+                            BVN = "20000000009",
                             CreditScore = 40,
-                            DateCreated = new DateTime(2025, 10, 7, 18, 35, 37, 609, DateTimeKind.Utc).AddTicks(9791),
-                            DateOfBirth = new DateTime(1995, 11, 6, 18, 35, 37, 609, DateTimeKind.Utc).AddTicks(9767),
+                            DateCreated = new DateTime(2024, 10, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DateOfBirth = new DateTime(1995, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "alice.johnson@email.com",
                             FirstName = "Alice",
                             IsActive = true,
@@ -257,14 +254,14 @@ namespace CoreBanking.Infrastructure.Migrations
                             b1.Property<decimal>("Amount")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)")
-                                .HasColumnName("BalanceAmount");
+                                .HasColumnName("Amount");
 
                             b1.Property<string>("Currency")
                                 .IsRequired()
                                 .ValueGeneratedOnAdd()
                                 .HasMaxLength(3)
                                 .HasColumnType("nvarchar(3)")
-                                .HasDefaultValue("USD")
+                                .HasDefaultValue("NGN")
                                 .HasColumnName("Currency");
 
                             b1.HasKey("AccountId");
